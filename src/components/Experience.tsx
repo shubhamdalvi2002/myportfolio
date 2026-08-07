@@ -17,6 +17,13 @@ export default function Experience() {
       description: "Conducted exploratory data analysis, data cleaning, and dataset visualization to uncover patterns and actionable insights. (Intern ID: CITS53)",
       certificateUrl: "https://drive.google.com/file/d/1hlfNWQ6xsbqC9k2_7nz6-tqvbpQHnnS2/view?usp=drive_link"
     },
+    {
+      title: "Data Analytics Intern (120-Hour OJT)",
+      company: "Peakprosys Solutions Pvt. Ltd., Pune",
+      period: "2026",
+      description: "Completed 120 hours of hands-on industrial data analytics on-the-job training and practical project work under the guidance of Mr. Nitin H. Kale.",
+      certificateUrl: "https://drive.google.com/file/d/1LBuSKgOQaovLt7AZVFqMkPxpzPyF2gFD/view?usp=drive_link"
+    },
   ];
 
   const education = [
@@ -62,7 +69,7 @@ export default function Experience() {
             <div className="space-y-16">
               {experiences.map((exp, idx) => (
                 <motion.div
-                  key={exp.title}
+                  key={`${exp.company}-${exp.title}`}
                   initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
@@ -209,6 +216,7 @@ export default function Experience() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
               {[
                 { title: "5-Day AI Agents: Intensive Vibe Coding Course With Google", issuer: "Google Developers", date: "2026", url: "https://developers.google.com/profile/badges/events/cloud/five-day-ai-agents", buttonText: "View Badge" },
+                { title: "120-Hour Data Analytics OJT", issuer: "Nowrosjee Wadia College", date: "2026", url: "https://drive.google.com/file/d/1NJHFY7T7MIMp9167lKH-pBacxyYKOpIH/view?usp=sharing" },
                 { title: "Building LLM Apps & Agents (LangChain)", issuer: "Nowrosjee Wadia College", date: "2026", url: "https://drive.google.com/file/d/1PCNbeYBhx37Hghim0y-v4XsXGPztNdQL/view?usp=drive_link" },
                 { title: "Building Professional Demeanor", issuer: "Nowrosjee Wadia College", date: "2026", url: "https://drive.google.com/file/d/1PCNbeYBhx37Hghim0y-v4XsXGPztNdQL/view?usp=drive_link" },
                 { title: "Full Stack Development", issuer: "Meta", date: "2024" },

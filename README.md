@@ -11,9 +11,10 @@ This project is a modern, interactive personal portfolio website designed to sho
 ## 🚀 Key Highlights & Sections
 
 - 🎯 **Hero & Bio Section:** Professional introduction, quick navigation, and direct access to resume & contact links.
+- 💼 **Career Experience:** Mutual Fund Distributor (FinAura Capital), Data Analytics Intern (CodTech IT Solutions), and Data Analytics Intern - 120-Hour OJT (Peakprosys Solutions).
 - 📜 **Categorized Certifications:**
   - **Business & Financial Credentials:** NJ Wealth Partner, NISM Series V-A (Mutual Fund Distributors), Yale Financial Markets.
-  - **Academic & Technical Certifications:** Google 5-Day AI Agents (Intensive Vibe Coding), LangChain LLM Apps & Agents, Meta Full Stack, AWS Cloud Practitioner, Technorbit C/C++/DSA, and more.
+  - **Academic & Technical Certifications:** Google 5-Day AI Agents (Intensive Vibe Coding), 120-Hour Data Analytics OJT (Nowrosjee Wadia College), LangChain LLM Apps & Agents, Meta Full Stack, AWS Cloud Practitioner, Technorbit C/C++/DSA, and more.
 - 📂 **Featured Projects:** Showcasing FinAura Capital and other full-stack applications.
 - 📄 **Resume Access:** Direct link to official resume.
 - 📧 **Direct Contact Integration:** Instant access via WhatsApp, Email, LinkedIn, and GitHub.
