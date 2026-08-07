@@ -156,8 +156,8 @@ export default function Experience() {
             <h3 className="font-sans text-xs uppercase tracking-[0.3em] text-accent mb-8 pl-4 border-l border-accent/40">Business & Financial Credentials</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
               {[
-                { title: "NJ Wealth Partner", issuer: "NJ Wealth", date: "2026", url: "https://drive.google.com/file/d/1fi06Zx_LdSYEOmeaOl--j0zKu7jXyUIE/view?usp=drive_link" },
                 { title: "NISM Series V-A: Mutual Fund Distributors", issuer: "NISM", date: "2026", url: "https://drive.google.com/file/d/16VAKCq27GVd9-KcBID1b8h7cPZJPV8r3/view?usp=drive_link" },
+                { title: "NJ Wealth Partner", issuer: "NJ Wealth", date: "2026", url: "https://drive.google.com/file/d/1fi06Zx_LdSYEOmeaOl--j0zKu7jXyUIE/view?usp=drive_link" },
                 { title: "Financial Markets", issuer: "Yale University", date: "2023" },
               ].map((cert, idx) => {
                 const CardContent = (
