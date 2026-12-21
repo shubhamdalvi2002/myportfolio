@@ -48,7 +48,7 @@ export default function Footer() {
                   <a 
                     href={link.href} 
                     target={link.external ? "_blank" : undefined}
-                    rel={link.external ? "noreferrer" : undefined}
+                    rel={link.external ? "noopener noreferrer" : undefined}
                     className="font-sans text-[11px] uppercase tracking-widest text-white/40 hover:text-accent transition-colors block w-fit"
                   >
                     {link.name}
@@ -67,7 +67,7 @@ export default function Footer() {
                   <a 
                     href={social.href}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="group flex items-center gap-3 font-sans text-[11px] uppercase tracking-widest text-white/40 hover:text-white transition-colors"
                   >
                     <social.icon size={14} className="group-hover:text-accent transition-colors" />
@@ -85,16 +85,10 @@ export default function Footer() {
             <div className="font-sans text-[10px] uppercase tracking-[0.3em] text-white/20">
               © {new Date().getFullYear()} Shubham Dalvi. All rights reserved.
             </div>
-            <div className="flex gap-6">
-              {["Privacy", "Terms"].map((link) => (
-                <a key={link} href="#" className="font-sans text-[10px] uppercase tracking-widest text-white/10 hover:text-white transition-colors">
-                  {link}
-                </a>
-              ))}
-            </div>
           </div>
 
           <motion.button 
+            type="button"
             onClick={scrollToTop}
             whileHover={{ y: -4 }}
             className="group flex items-center gap-3 font-sans text-[10px] uppercase tracking-[0.4em] text-white/30 hover:text-accent transition-colors"

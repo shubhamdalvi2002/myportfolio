@@ -83,7 +83,7 @@ export default function Projects() {
                   ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-6 md:gap-8 pt-4">
-                  <a href={project.link} target="_blank" rel="noreferrer" className="flex items-center gap-2 font-sans text-[11px] uppercase tracking-widest hover:text-accent transition-colors">
+                  <a href={project.link} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 font-sans text-[11px] uppercase tracking-widest hover:text-accent transition-colors">
                     View Project <ArrowUpRight size={16} />
                   </a>
                 </div>

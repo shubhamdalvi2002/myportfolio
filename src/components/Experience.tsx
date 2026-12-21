@@ -88,7 +88,7 @@ export default function Experience() {
                     <a
                       href={exp.certificateUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-xs uppercase tracking-wider text-accent hover:text-white transition-colors duration-300 pointer-events-auto cursor-pointer border-b border-accent/20 hover:border-white/45 pb-0.5"
                     >
                       View Certificate <ArrowUpRight size={12} className="relative -top-0.5" />
@@ -184,7 +184,7 @@ export default function Experience() {
                   <motion.a
                     href={cert.url}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     key={cert.title}
                     initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
@@ -254,7 +254,7 @@ export default function Experience() {
                   <motion.a
                     href={cert.url}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     key={cert.title}
                     initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}

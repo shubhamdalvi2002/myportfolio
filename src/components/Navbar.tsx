@@ -1,5 +1,4 @@
 import { motion } from "motion/react";
-import { Mail } from "lucide-react";
 
 export default function Navbar() {
   const navLinks = [
@@ -29,7 +28,7 @@ export default function Navbar() {
             key={link.name}
             href={link.href}
             target={link.external ? "_blank" : undefined}
-            rel={link.external ? "noreferrer" : undefined}
+            rel={link.external ? "noopener noreferrer" : undefined}
             className="font-sans text-[11px] uppercase tracking-[0.2em] text-white/40 hover:text-white transition-colors"
           >
             {link.name}
