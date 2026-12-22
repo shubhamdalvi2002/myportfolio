@@ -2,8 +2,8 @@
 
 Personal portfolio website for **Shubham Dalvi** (`shubhamdalvi2002/myportfolio`), showcasing his background in Computer Science, full-stack web development, data analytics, and mutual fund distribution.
 
-> **Current Status:** `Personal Portfolio v0.1 — P01 Candidate, Pending Independent Audit`.  
-> This project is undergoing phase-wise development. Phase P01 focuses strictly on critical corrections, security/configuration cleanup, link hygiene, contact form accessibility, and documentation stabilization.
+> **Current Status:** `Phase P01.1 — Corrective Implementation Complete, Pending Independent Audit` (partial — pending owner verification of flagged external links).  
+> This project is undergoing phase-wise development. Phases P01 and P01.1 cover critical corrections, dependency security updates, runtime compatibility, contact form reliability/accessibility, link verification reporting, and documentation stabilization.
 
 ---
 
@@ -25,7 +25,7 @@ Personal portfolio website for **Shubham Dalvi** (`shubhamdalvi2002/myportfolio`
 
 - **UI Framework:** React 19 (`react`, `react-dom`)
 - **Language:** TypeScript (`~5.8.2`)
-- **Build Tool:** Vite (`^6.2.0`)
+- **Build Tool:** Vite (`^6.4.6`)
 - **Styling:** Tailwind CSS v4 (`tailwindcss`, `@tailwindcss/vite`)
 - **Animations:** Motion (`motion`)
 - **3D Visuals:** Three.js (`three`), React Three Fiber (`@react-three/fiber`), React Three Drei (`@react-three/drei`)
@@ -35,8 +35,17 @@ Personal portfolio website for **Shubham Dalvi** (`shubhamdalvi2002/myportfolio`
 
 ## Prerequisites
 
-- **Node.js:** `^18.0.0 || ^20.0.0 || >=22.0.0` (matches installed Vite 6 engine requirements; TypeScript requires `>=14.17`).
-- **npm:** Included with Node.js.
+- **Node.js (minimum required):** `>=22.12.0` (derived from final dependency tree: `camera-controls` requires `>=22.0.0`, `@vitejs/plugin-react` requires `^20.19.0 || >=22.12.0`, `@tailwindcss/oxide` requires `>=20`, `vite` requires `^18.0.0 || ^20.0.0 || >=22.0.0`).
+- **npm (minimum required):** `>=10.5.1` (required by `camera-controls`).
+- **Tested in this P01.1 environment:** Node.js `v22.24.0` and npm `10.9.9`. *(Node.js 24.24.0 / npm 11.21.3 were cited in a prior independent audit and were not re-tested during P01.1.)*
+- Node.js 18 and 20 are **not** supported by the final dependency tree.
+
+Check your installed runtime versions:
+
+```bash
+node --version
+npm --version
+```
 
 ---
 
@@ -58,6 +67,7 @@ Personal portfolio website for **Shubham Dalvi** (`shubhamdalvi2002/myportfolio`
    ```bash
    npm run dev
    ```
+   > **Security note:** `npm run dev` passes `--host=0.0.0.0` so preview environments (such as Google AI Studio) can reach the server. Do not expose the development server directly to the public internet.
 
 4. Run TypeScript type verification:
    ```bash
@@ -94,24 +104,43 @@ No environment variables are required to build or run this static client-side ap
 
 The enquiry form in `src/components/Contact.tsx` does **not** use a backend, database, or third-party email service.
 
-- Submitting a valid form builds a `mailto:` link and asks your device's default email app to open a pre-filled draft addressed to `shubhamdalvi7218@gmail.com`.
-- You must review and press **Send** manually in your email app.
-- No enquiry data is stored in `localStorage` or transmitted automatically.
-- If no email app is configured on your device, use the direct **Personal Email**, **Business Email**, or **WhatsApp** links next to the form.
+- **Validation:**
+  - **Name:** Required non-empty trimmed value (single-character and international/Unicode names accepted), max 100 characters.
+  - **Email:** Required, trimmed, max 254 characters, rejects whitespace and malformed domains (including consecutive dots like `audit@foo..com`), and integrates native browser `type="email"` validity checks.
+  - **Mobile Number:** Required, supports spaces/hyphens/parentheses, rejects alphabetic characters, prevents duplicating the selected country code, requires at least 6 local digits, and enforces a maximum of **15 total digits** including the selected country calling code. Normalized before building the `mailto:` draft.
+  - **Message:** Required non-empty trimmed value (short messages accepted), max 1,500 characters.
+  - Basic phone formatting validation does not verify whether a number is active or owned by the submitter.
+- **Draft handoff:** Submitting a valid form builds a `mailto:` link and requests your device's default email app to open a pre-filled draft addressed to `shubhamdalvi7218@gmail.com`.
+- **Manual sending:** You must review and press **Send** manually in your email app. The form cannot verify email delivery or receipt.
+- **Cleanup & privacy:** The temporary anchor element is always removed in a `finally` block (including if an exception occurs). No enquiry data is stored in `localStorage` or transmitted automatically.
+- **Fallback:** User-entered details remain in the form if opening the email app fails. If no email app is configured, use the direct **Personal Email**, **Business Email**, or **WhatsApp** links next to the form.
 
 ---
 
-## Known Limitations
+## Known Limitations & Owner Verification Required
 
 - **No server-side email delivery:** Relies on a local/default email client for the contact form.
-- **External Google Drive assets:** Resume, portrait image, and several certificates link to Google Drive; availability depends on each file's sharing permissions and owner verification.
-- **Duplicate certificate URL pending verification:** *Building LLM Apps & Agents (LangChain)* and *Building Professional Demeanor* currently point to the same Google Drive file URL (`1PCNbeYBhx37Hghim0y-v4XsXGPztNdQL`).
-- **Dual 3D Canvas instances:** Both `Global3DBackground.tsx` and `Scene3D.tsx` remain active in P01 to preserve existing visuals; optimization is deferred to a later phase.
+- **Duplicate certificate URL (`OWNER VERIFICATION REQUIRED`):** *Building LLM Apps & Agents (LangChain)* and *Building Professional Demeanor* currently point to the same Google Drive file (`1PCNbeYBhx37Hghim0y-v4XsXGPztNdQL`). Unauthenticated HTTP check confirmed the file title is `Hands-On Course On Building LLM Applications And Agents Using LangChain Modern Education Society's Certificate_Horizontal.pdf`. The portfolio owner must supply the correct link for *Building Professional Demeanor*.
+- **FinAura Capital URL returned HTTP 404 (`OWNER VERIFICATION REQUIRED`):** Automated check against `https://finncap-in.vercel.app/` returned HTTP `404`. Original URL was preserved pending owner confirmation.
+- **Opaque certificate filenames:** `1fi06Zx_LdSYEOmeaOl--j0zKu7jXyUIE` (`8B81B473-0FB5-4D84-8834-AF811B48B38D.jpg`) and `1hlfNWQ6xsbqC9k2_7nz6-tqvbpQHnnS2` (`certificate-3B5986A38022D6CC.pdf`) returned HTTP 200 without descriptive titles; owner visual check recommended.
+- **5-Day AI Agents link:** Points to the general Google Developers event badge page (`https://developers.google.com/profile/badges/events/cloud/five-day-ai-agents`), HTTP 200. Owner should confirm if a personal badge URL is preferred.
+- **Dual 3D Canvas instances:** Both `Global3DBackground.tsx` and `Scene3D.tsx` remain active to preserve existing visuals; optimization is deferred to a later phase.
 - **Unused component:** `src/components/TiltCard.tsx` is present in the repository but not currently imported.
-- **Responsive mobile navigation & career content updates:** Reserved for subsequent phases (P02+).
-- **Unverified external URLs:** External links and Google Drive files were not live-tested for HTTP accessibility during P01.
+- **Mobile navigation, Hero buttons & career content updates:** Reserved for subsequent phases (P02+).
 
 ---
+
+## P01.1 Changelog
+
+- **P01-R01 (Dependencies):** Applied compatible non-breaking security updates (`npm audit fix` without `--force` and updated optional peer `tsx` to `4.23.16` in `package-lock.json`), bringing `npm audit` from **11 vulnerabilities** (2 critical, 4 high, 3 moderate, 2 low) down to **0 vulnerabilities**. Updated `vite` range in `package.json` to `^6.4.6`. Documented dev server `--host=0.0.0.0` exposure note.
+- **P01-R02 (Runtime engines):** Added `"engines": { "node": ">=22.12.0", "npm": ">=10.5.1" }` to `package.json` matching the final dependency tree and updated `README.md` prerequisites (removed inaccurate Node 18 claim) with runtime verification commands.
+- **P01-R03 (Email validation):** Replaced permissive regex with strict domain/local-part validation rejecting consecutive dots and whitespace while supporting aliases/subdomains, integrated native `checkValidity()` check.
+- **P01-R04 (Minimum lengths):** Removed artificial minimum length restrictions on Name (was 2) and Message (was 10); retained non-empty trimmed checks and max limits (100 / 1,500).
+- **P01-R05 (Phone validation):** Updated phone normalization to include the selected country code in the 15-digit international cap, strip matching leading country code to prevent duplication, reject mismatched `+` prefixes and alphabetic input, and pass normalized phone numbers to the `mailto:` draft.
+- **P01-R06 (Mobile contact form):** Adjusted contact form card padding (`p-5 sm:p-8 md:p-12`), stacked country code selector and phone input on narrow screens (`flex-col sm:flex-row`), and added `min-w-0`/`break-words` so the phone field remains comfortably usable at 320px without altering the desktop layout.
+- **P01-R07 (Contact form accessibility):** Raised label contrast from `text-white/30` (~2.71:1) to `text-white/65` (~8.20:1 on `#141415`), placeholders to `placeholder:text-white/50` (~5.33:1), helper/counter text to `text-white/60`–`text-white/65`, status notice to `text-white/80`, and inline errors to `text-rose-300` (~9.74:1) with `AlertCircle` icons and border cues.
+- **P01-R08 (`mailto:` cleanup):** Refactored temporary anchor handling with `try / catch / finally` so the element is always removed even if clicking throws, kept user inputs intact on error, and updated status wording accurately.
+- **P01-R09 (Link verification):** Performed read-only HTTP checks on resume, portrait, certificates, Google badge, FinAura Capital, GitHub, LinkedIn, and WhatsApp. Confirmed `1PCNbeYBhx37Hghim0y-v4XsXGPztNdQL` is the LangChain certificate PDF and flagged *Building Professional Demeanor* and `https://finncap-in.vercel.app/` (HTTP 404) for owner verification.
 
 ## P01 Changelog
 

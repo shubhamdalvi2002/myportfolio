@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { ArrowUpRight } from "lucide-react";
+import { AlertCircle, ArrowUpRight } from "lucide-react";
 import { useRef, useState } from "react";
 
 type FormData = {
@@ -19,8 +19,114 @@ const FIELD_LIMITS = {
   message: 1500,
 } as const;
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MIN_LOCAL_PHONE_DIGITS = 6;
+const MAX_INTERNATIONAL_PHONE_DIGITS = 15;
 const PHONE_CHARS_PATTERN = /^[\d\s\-()]+$/;
+const DOMAIN_LABEL_PATTERN = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$/;
+const TLD_PATTERN = /^(?:[a-zA-Z]{2,}|xn--[a-zA-Z0-9-]{2,})$/;
+
+function isValidEmailAddress(value: string, inputEl?: HTMLInputElement | null): boolean {
+  if (!value || value.length > FIELD_LIMITS.email || /\s/.test(value)) {
+    return false;
+  }
+
+  const parts = value.split("@");
+  if (parts.length !== 2) {
+    return false;
+  }
+
+  const [localPart, domain] = parts;
+  if (!localPart || !domain || localPart.length > 64) {
+    return false;
+  }
+
+  if (localPart.startsWith(".") || localPart.endsWith(".") || localPart.includes("..")) {
+    return false;
+  }
+
+  if (domain.startsWith(".") || domain.endsWith(".") || domain.includes("..")) {
+    return false;
+  }
+
+  const labels = domain.split(".");
+  if (labels.length < 2) {
+    return false;
+  }
+
+  const tld = labels[labels.length - 1];
+  if (!TLD_PATTERN.test(tld)) {
+    return false;
+  }
+
+  if (!labels.every((label) => label.length > 0 && label.length <= 63 && DOMAIN_LABEL_PATTERN.test(label))) {
+    return false;
+  }
+
+  // Integrate native browser validity check for type="email" when element value matches
+  if (inputEl && inputEl.value.trim() === value && !inputEl.checkValidity()) {
+    return false;
+  }
+
+  return true;
+}
+
+function normalizeLocalPhone(rawPhone: string, countryCode: string): {
+  localDigits: string;
+  error?: string;
+} {
+  const trimmed = rawPhone.trim();
+  const code = countryCode.trim();
+  const codeDigits = code.replace(/\D/g, "");
+
+  if (!trimmed) {
+    return { localDigits: "", error: "Please enter your mobile number." };
+  }
+
+  if (trimmed.length > FIELD_LIMITS.phone) {
+    return {
+      localDigits: "",
+      error: `Phone number must be ${FIELD_LIMITS.phone} characters or fewer.`,
+    };
+  }
+
+  let localPart = trimmed;
+  if (localPart.startsWith("+")) {
+    if (localPart.startsWith(code)) {
+      localPart = localPart.slice(code.length).trim();
+    } else {
+      return {
+        localDigits: "",
+        error: "Country code is already selected. Enter your local number without a leading + prefix.",
+      };
+    }
+  }
+
+  if (!localPart || !PHONE_CHARS_PATTERN.test(localPart)) {
+    return {
+      localDigits: "",
+      error: "Please enter digits only (spaces, hyphens, and parentheses are allowed).",
+    };
+  }
+
+  const localDigits = localPart.replace(/\D/g, "");
+  const totalDigits = codeDigits.length + localDigits.length;
+
+  if (localDigits.length < MIN_LOCAL_PHONE_DIGITS) {
+    return {
+      localDigits: "",
+      error: `Please enter at least ${MIN_LOCAL_PHONE_DIGITS} digits for the local phone number.`,
+    };
+  }
+
+  if (totalDigits > MAX_INTERNATIONAL_PHONE_DIGITS) {
+    return {
+      localDigits: "",
+      error: `Full international number including ${code} cannot exceed ${MAX_INTERNATIONAL_PHONE_DIGITS} digits.`,
+    };
+  }
+
+  return { localDigits };
+}
 
 export default function Contact() {
   const [formData, setFormData] = useState<FormData>({
@@ -38,48 +144,36 @@ export default function Contact() {
   const phoneRef = useRef<HTMLInputElement>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
 
-  const validate = (values: FormData): FormErrors => {
+  const validate = (values: FormData): { nextErrors: FormErrors; normalizedLocalDigits: string } => {
     const nextErrors: FormErrors = {};
     const name = values.name.trim();
     const email = values.email.trim();
-    const phone = values.phone.trim();
     const message = values.message.trim();
-    const phoneDigits = phone.replace(/\D/g, "");
 
     if (!name) {
       nextErrors.name = "Please enter your name.";
-    } else if (name.length < 2) {
-      nextErrors.name = "Name must be at least 2 characters.";
     } else if (name.length > FIELD_LIMITS.name) {
       nextErrors.name = `Name must be ${FIELD_LIMITS.name} characters or fewer.`;
     }
 
     if (!email) {
       nextErrors.email = "Please enter your email address.";
-    } else if (email.length > FIELD_LIMITS.email || !EMAIL_PATTERN.test(email)) {
-      nextErrors.email = "Please enter a valid email address.";
+    } else if (!isValidEmailAddress(email, emailRef.current)) {
+      nextErrors.email = "Please enter a valid email address (for example, name@example.com).";
     }
 
-    if (!phone) {
-      nextErrors.phone = "Please enter your mobile number.";
-    } else if (
-      phone.length > FIELD_LIMITS.phone ||
-      !PHONE_CHARS_PATTERN.test(phone) ||
-      phoneDigits.length < 6 ||
-      phoneDigits.length > 15
-    ) {
-      nextErrors.phone = "Please enter a valid phone number (6 to 15 digits).";
+    const phoneResult = normalizeLocalPhone(values.phone, values.countryCode);
+    if (phoneResult.error) {
+      nextErrors.phone = phoneResult.error;
     }
 
     if (!message) {
       nextErrors.message = "Please enter a message.";
-    } else if (message.length < 10) {
-      nextErrors.message = "Message must be at least 10 characters.";
     } else if (message.length > FIELD_LIMITS.message) {
       nextErrors.message = `Message must be ${FIELD_LIMITS.message} characters or fewer.`;
     }
 
-    return nextErrors;
+    return { nextErrors, normalizedLocalDigits: phoneResult.localDigits };
   };
 
   const focusFirstError = (nextErrors: FormErrors) => {
@@ -106,7 +200,7 @@ export default function Contact() {
       message: formData.message.trim(),
     };
 
-    const nextErrors = validate(trimmedValues);
+    const { nextErrors, normalizedLocalDigits } = validate(trimmedValues);
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       focusFirstError(nextErrors);
@@ -114,25 +208,34 @@ export default function Contact() {
     }
 
     setErrors({});
-    setFormData(trimmedValues);
+    setFormData({
+      ...trimmedValues,
+      phone: normalizedLocalDigits,
+    });
 
+    const normalizedPhone = `${trimmedValues.countryCode} ${normalizedLocalDigits}`;
     const subject = encodeURIComponent(`Portfolio Enquiry from ${trimmedValues.name}`);
     const body = encodeURIComponent(
-      `Name: ${trimmedValues.name}\nEmail: ${trimmedValues.email}\nMobile: ${trimmedValues.countryCode} ${trimmedValues.phone}\n\nMessage:\n${trimmedValues.message}`
+      `Name: ${trimmedValues.name}\nEmail: ${trimmedValues.email}\nMobile: ${normalizedPhone}\n\nMessage:\n${trimmedValues.message}`
     );
 
     const mailtoUrl = `mailto:shubhamdalvi7218@gmail.com?subject=${subject}&body=${body}`;
 
+    let link: HTMLAnchorElement | null = null;
     try {
       // Create a temporary link and click it - more reliable on mobile
-      const link = document.createElement("a");
+      link = document.createElement("a");
       link.href = mailtoUrl;
+      link.style.display = "none";
       document.body.appendChild(link);
       link.click();
-      document.body.removeChild(link);
       setDraftStatus("opened");
     } catch {
       setDraftStatus("error");
+    } finally {
+      if (link && link.parentNode) {
+        link.parentNode.removeChild(link);
+      }
     }
   };
 
@@ -224,11 +327,11 @@ export default function Contact() {
             initial={{ opacity: 0, scale: 0.95 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
-            className="glass-card p-12 relative z-10 pointer-events-auto"
+            className="glass-card p-5 sm:p-8 md:p-12 relative z-10 pointer-events-auto min-w-0"
           >
             <form className="relative z-10 space-y-8" onSubmit={handleSubmit} noValidate>
-              <div className="space-y-2">
-                <label htmlFor="contact-name" className="block font-sans text-[10px] uppercase tracking-widest text-white/30">
+              <div className="space-y-2 min-w-0">
+                <label htmlFor="contact-name" className="block font-sans text-[10px] uppercase tracking-widest text-white/65">
                   Your Name
                 </label>
                 <input
@@ -243,18 +346,21 @@ export default function Contact() {
                   required
                   aria-invalid={Boolean(errors.name)}
                   aria-describedby={errors.name ? "contact-name-error" : undefined}
-                  className="w-full bg-transparent border-b border-white/10 py-4 outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface rounded-sm transition-colors font-sans text-lg"
+                  className={`w-full bg-transparent border-b py-4 outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface rounded-sm transition-colors font-sans text-lg text-white placeholder:text-white/50 ${
+                    errors.name ? "border-rose-400/70" : "border-white/10"
+                  }`}
                   placeholder="John Doe"
                 />
                 {errors.name && (
-                  <p id="contact-name-error" role="alert" className="font-sans text-xs text-rose-400">
-                    {errors.name}
+                  <p id="contact-name-error" role="alert" className="flex items-start gap-1.5 font-sans text-xs text-rose-300 leading-relaxed break-words">
+                    <AlertCircle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{errors.name}</span>
                   </p>
                 )}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div className="space-y-2">
-                  <label htmlFor="contact-email" className="block font-sans text-[10px] uppercase tracking-widest text-white/30">
+                <div className="space-y-2 min-w-0">
+                  <label htmlFor="contact-email" className="block font-sans text-[10px] uppercase tracking-widest text-white/65">
                     Email Address
                   </label>
                   <input
@@ -269,20 +375,23 @@ export default function Contact() {
                     required
                     aria-invalid={Boolean(errors.email)}
                     aria-describedby={errors.email ? "contact-email-error" : undefined}
-                    className="w-full bg-transparent border-b border-white/10 py-4 outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface rounded-sm transition-colors font-sans text-lg"
+                    className={`w-full bg-transparent border-b py-4 outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface rounded-sm transition-colors font-sans text-lg text-white placeholder:text-white/50 ${
+                      errors.email ? "border-rose-400/70" : "border-white/10"
+                    }`}
                     placeholder="john@example.com"
                   />
                   {errors.email && (
-                    <p id="contact-email-error" role="alert" className="font-sans text-xs text-rose-400">
-                      {errors.email}
+                    <p id="contact-email-error" role="alert" className="flex items-start gap-1.5 font-sans text-xs text-rose-300 leading-relaxed break-words">
+                      <AlertCircle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{errors.email}</span>
                     </p>
                   )}
                 </div>
-                <div className="space-y-2">
-                  <label htmlFor="contact-phone" className="block font-sans text-[10px] uppercase tracking-widest text-white/30">
+                <div className="space-y-2 min-w-0">
+                  <label htmlFor="contact-phone" className="block font-sans text-[10px] uppercase tracking-widest text-white/65">
                     Mobile Number
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-4 sm:gap-2">
                     <label htmlFor="contact-country-code" className="sr-only">
                       Country code
                     </label>
@@ -293,38 +402,38 @@ export default function Contact() {
                       onChange={handleChange}
                       autoComplete="tel-country-code"
                       aria-label="Country code"
-                      className="bg-transparent border-b border-white/10 py-4 outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface rounded-sm transition-colors font-sans text-lg cursor-pointer"
+                      className="w-full sm:w-auto sm:shrink-0 bg-transparent border-b border-white/10 py-4 outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface rounded-sm transition-colors font-sans text-lg text-white cursor-pointer"
                     >
-                      <option value="+91" className="bg-black">🇮🇳 +91</option>
-                      <option value="+61" className="bg-black">🇦🇺 +61</option>
-                      <option value="+973" className="bg-black">🇧🇭 +973</option>
-                      <option value="+880" className="bg-black">🇧🇩 +880</option>
-                      <option value="+1" className="bg-black">🇨🇦 +1</option>
-                      <option value="+86" className="bg-black">🇨🇳 +86</option>
-                      <option value="+20" className="bg-black">🇪🇬 +20</option>
-                      <option value="+233" className="bg-black">🇬🇭 +233</option>
-                      <option value="+62" className="bg-black">🇮🇩 +62</option>
-                      <option value="+972" className="bg-black">🇮🇱 +972</option>
-                      <option value="+81" className="bg-black">🇯🇵 +81</option>
-                      <option value="+254" className="bg-black">🇰🇪 +254</option>
-                      <option value="+965" className="bg-black">🇰🇼 +965</option>
-                      <option value="+60" className="bg-black">🇲🇾 +60</option>
-                      <option value="+212" className="bg-black">🇲🇦 +212</option>
-                      <option value="+64" className="bg-black">🇳🇿 +64</option>
-                      <option value="+234" className="bg-black">🇳🇬 +234</option>
-                      <option value="+968" className="bg-black">🇴🇲 +968</option>
-                      <option value="+92" className="bg-black">🇵🇰 +92</option>
-                      <option value="+63" className="bg-black">🇵🇭 +63</option>
-                      <option value="+974" className="bg-black">🇶🇦 +974</option>
-                      <option value="+966" className="bg-black">🇸🇦 +966</option>
-                      <option value="+65" className="bg-black">🇸🇬 +65</option>
-                      <option value="+27" className="bg-black">🇿🇦 +27</option>
-                      <option value="+82" className="bg-black">🇰🇷 +82</option>
-                      <option value="+66" className="bg-black">🇹🇭 +66</option>
-                      <option value="+971" className="bg-black">🇦🇪 +971</option>
-                      <option value="+44" className="bg-black">🇬🇧 +44</option>
-                      <option value="+1" className="bg-black">🇺🇸 +1</option>
-                      <option value="+84" className="bg-black">🇻🇳 +84</option>
+                      <option value="+91" className="bg-black text-white">🇮🇳 +91</option>
+                      <option value="+61" className="bg-black text-white">🇦🇺 +61</option>
+                      <option value="+973" className="bg-black text-white">🇧🇭 +973</option>
+                      <option value="+880" className="bg-black text-white">🇧🇩 +880</option>
+                      <option value="+1" className="bg-black text-white">🇨🇦 +1</option>
+                      <option value="+86" className="bg-black text-white">🇨🇳 +86</option>
+                      <option value="+20" className="bg-black text-white">🇪🇬 +20</option>
+                      <option value="+233" className="bg-black text-white">🇬🇭 +233</option>
+                      <option value="+62" className="bg-black text-white">🇮🇩 +62</option>
+                      <option value="+972" className="bg-black text-white">🇮🇱 +972</option>
+                      <option value="+81" className="bg-black text-white">🇯🇵 +81</option>
+                      <option value="+254" className="bg-black text-white">🇰🇪 +254</option>
+                      <option value="+965" className="bg-black text-white">🇰🇼 +965</option>
+                      <option value="+60" className="bg-black text-white">🇲🇾 +60</option>
+                      <option value="+212" className="bg-black text-white">🇲🇦 +212</option>
+                      <option value="+64" className="bg-black text-white">🇳🇿 +64</option>
+                      <option value="+234" className="bg-black text-white">🇳🇬 +234</option>
+                      <option value="+968" className="bg-black text-white">🇴🇲 +968</option>
+                      <option value="+92" className="bg-black text-white">🇵🇰 +92</option>
+                      <option value="+63" className="bg-black text-white">🇵🇭 +63</option>
+                      <option value="+974" className="bg-black text-white">🇶🇦 +974</option>
+                      <option value="+966" className="bg-black text-white">🇸🇦 +966</option>
+                      <option value="+65" className="bg-black text-white">🇸🇬 +65</option>
+                      <option value="+27" className="bg-black text-white">🇿🇦 +27</option>
+                      <option value="+82" className="bg-black text-white">🇰🇷 +82</option>
+                      <option value="+66" className="bg-black text-white">🇹🇭 +66</option>
+                      <option value="+971" className="bg-black text-white">🇦🇪 +971</option>
+                      <option value="+44" className="bg-black text-white">🇬🇧 +44</option>
+                      <option value="+1" className="bg-black text-white">🇺🇸 +1</option>
+                      <option value="+84" className="bg-black text-white">🇻🇳 +84</option>
                     </select>
                     <input
                       ref={phoneRef}
@@ -338,19 +447,22 @@ export default function Contact() {
                       required
                       aria-invalid={Boolean(errors.phone)}
                       aria-describedby={errors.phone ? "contact-phone-error" : undefined}
-                      className="flex-1 min-w-0 bg-transparent border-b border-white/10 py-4 outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface rounded-sm transition-colors font-sans text-lg"
+                      className={`w-full sm:flex-1 sm:min-w-0 bg-transparent border-b py-4 outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface rounded-sm transition-colors font-sans text-lg text-white placeholder:text-white/50 ${
+                        errors.phone ? "border-rose-400/70" : "border-white/10"
+                      }`}
                       placeholder="98765 43210"
                     />
                   </div>
                   {errors.phone && (
-                    <p id="contact-phone-error" role="alert" className="font-sans text-xs text-rose-400">
-                      {errors.phone}
+                    <p id="contact-phone-error" role="alert" className="flex items-start gap-1.5 font-sans text-xs text-rose-300 leading-relaxed break-words">
+                      <AlertCircle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{errors.phone}</span>
                     </p>
                   )}
                 </div>
               </div>
-              <div className="space-y-2">
-                <label htmlFor="contact-message" className="block font-sans text-[10px] uppercase tracking-widest text-white/30">
+              <div className="space-y-2 min-w-0">
+                <label htmlFor="contact-message" className="block font-sans text-[10px] uppercase tracking-widest text-white/65">
                   Message
                 </label>
                 <textarea
@@ -364,15 +476,18 @@ export default function Contact() {
                   rows={4}
                   aria-invalid={Boolean(errors.message)}
                   aria-describedby={errors.message ? "contact-message-error" : "contact-message-hint"}
-                  className="w-full bg-transparent border-b border-white/10 py-4 outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface rounded-sm transition-colors font-sans text-lg resize-none"
+                  className={`w-full bg-transparent border-b py-4 outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface rounded-sm transition-colors font-sans text-lg text-white placeholder:text-white/50 resize-none ${
+                    errors.message ? "border-rose-400/70" : "border-white/10"
+                  }`}
                   placeholder="How can I help you?"
                 />
                 {errors.message ? (
-                  <p id="contact-message-error" role="alert" className="font-sans text-xs text-rose-400">
-                    {errors.message}
+                  <p id="contact-message-error" role="alert" className="flex items-start gap-1.5 font-sans text-xs text-rose-300 leading-relaxed break-words">
+                    <AlertCircle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{errors.message}</span>
                   </p>
                 ) : (
-                  <p id="contact-message-hint" className="font-sans text-[11px] text-white/40 text-right">
+                  <p id="contact-message-hint" className="font-sans text-[11px] text-white/60 text-right">
                     {formData.message.length}/{FIELD_LIMITS.message}
                   </p>
                 )}
@@ -384,24 +499,25 @@ export default function Contact() {
                 >
                   Open Email Draft
                 </button>
-                <p className="font-sans text-xs text-white/50 leading-relaxed text-center">
-                  This button opens a pre-filled draft in your email app. You will need to send the email manually. No message data is stored or sent automatically.
+                <p className="font-sans text-xs text-white/65 leading-relaxed text-center">
+                  This button opens a pre-filled draft in your email app. You will need to review and send the email manually. No message data is stored or sent automatically.
                 </p>
                 {draftStatus === "opened" && (
                   <p
                     role="status"
                     aria-live="polite"
-                    className="font-sans text-xs text-white/70 leading-relaxed border border-white/10 bg-white/5 px-4 py-3 text-center"
+                    className="font-sans text-xs text-white/80 leading-relaxed border border-white/15 bg-white/5 px-4 py-3 text-center break-words"
                   >
-                    Your email app was asked to open a draft to shubhamdalvi7218@gmail.com. Please review and send it manually. If no email app opened, use the direct email or WhatsApp links beside this form.
+                    Your email application has been requested to open. Please review and send your message. If no email app opened, use the direct email or WhatsApp links beside this form.
                   </p>
                 )}
                 {draftStatus === "error" && (
                   <p
                     role="alert"
-                    className="font-sans text-xs text-rose-400 leading-relaxed border border-rose-400/20 bg-rose-400/5 px-4 py-3 text-center"
+                    className="flex items-start justify-center gap-1.5 font-sans text-xs text-rose-300 leading-relaxed border border-rose-400/30 bg-rose-400/5 px-4 py-3 text-center break-words"
                   >
-                    Unable to open an email draft automatically. Please contact me directly via the email or WhatsApp links beside this form.
+                    <AlertCircle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>Unable to open an email draft automatically. Your details are still above — please contact me directly via the email or WhatsApp links beside this form.</span>
                   </p>
                 )}
               </div>
