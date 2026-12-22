@@ -218,7 +218,7 @@ export default function Experience() {
                 { title: "5-Day AI Agents: Intensive Vibe Coding Course With Google", issuer: "Google Developers", date: "2026", url: "https://developers.google.com/profile/badges/events/cloud/five-day-ai-agents", buttonText: "View Badge" },
                 { title: "120-Hour Data Analytics OJT", issuer: "Nowrosjee Wadia College", date: "2026", url: "https://drive.google.com/file/d/1NJHFY7T7MIMp9167lKH-pBacxyYKOpIH/view?usp=sharing" },
                 { title: "Building LLM Apps & Agents (LangChain)", issuer: "Nowrosjee Wadia College", date: "2026", url: "https://drive.google.com/file/d/1PCNbeYBhx37Hghim0y-v4XsXGPztNdQL/view?usp=drive_link" },
-                { title: "Building Professional Demeanor", issuer: "Nowrosjee Wadia College", date: "2026", url: "https://drive.google.com/file/d/1PCNbeYBhx37Hghim0y-v4XsXGPztNdQL/view?usp=drive_link" },
+                { title: "Building Professional Demeanor", issuer: "Nowrosjee Wadia College", date: "2026" },
                 { title: "Full Stack Development", issuer: "Meta", date: "2024" },
                 { title: "Cloud Practitioner", issuer: "AWS", date: "2024" },
                 { title: "C, C++ & DSA", issuer: "Technorbit Infosystem", date: "2023", url: "https://drive.google.com/drive/folders/1-DvHp9mx92ro-kA-Z7szBuY_C1o0QE5Q?usp=drive_link" },

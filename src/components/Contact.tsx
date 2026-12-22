@@ -70,6 +70,39 @@ function isValidEmailAddress(value: string, inputEl?: HTMLInputElement | null): 
   return true;
 }
 
+function hasValidPhoneFormatting(localPart: string): boolean {
+  if (localPart.startsWith("-") || localPart.endsWith("-")) {
+    return false;
+  }
+
+  if (/-\s*-/.test(localPart) || /\(\s*-|-\s*\)/.test(localPart)) {
+    return false;
+  }
+
+  let parenDepth = 0;
+  let digitsInParen = 0;
+
+  for (const ch of localPart) {
+    if (ch === "(") {
+      if (parenDepth > 0) {
+        return false;
+      }
+      parenDepth = 1;
+      digitsInParen = 0;
+    } else if (ch === ")") {
+      if (parenDepth === 0 || digitsInParen === 0) {
+        return false;
+      }
+      parenDepth = 0;
+      digitsInParen = 0;
+    } else if (/\d/.test(ch) && parenDepth === 1) {
+      digitsInParen += 1;
+    }
+  }
+
+  return parenDepth === 0;
+}
+
 function normalizeLocalPhone(rawPhone: string, countryCode: string): {
   localDigits: string;
   error?: string;
@@ -89,10 +122,42 @@ function normalizeLocalPhone(rawPhone: string, countryCode: string): {
     };
   }
 
+  if (trimmed.startsWith("(+")) {
+    return {
+      localDigits: "",
+      error: "Country code is already selected. Enter your local number without a + prefix.",
+    };
+  }
+
+  if (/^00[\s\-(\d]/.test(trimmed)) {
+    const after00 = trimmed.replace(/^00[\s-]*/, "");
+    const matchesSelected = codeDigits && after00.startsWith(codeDigits);
+    return {
+      localDigits: "",
+      error: matchesSelected
+        ? `Country code is already selected. Enter your local number without a leading 00${codeDigits} prefix.`
+        : "Country code is already selected. Enter your local number without an international 00 prefix.",
+    };
+  }
+
   let localPart = trimmed;
+  let strippedLeadingCode = false;
+
   if (localPart.startsWith("+")) {
     if (localPart.startsWith(code)) {
-      localPart = localPart.slice(code.length).trim();
+      localPart = localPart.slice(code.length);
+      if (localPart.startsWith("+")) {
+        return {
+          localDigits: "",
+          error: `Duplicate country code detected. Enter your local number once without repeating ${code}.`,
+        };
+      }
+      // Strip whitespace or a single separator hyphen directly after the matched country code
+      localPart = localPart.replace(/^\s+/, "");
+      if (localPart.startsWith("-")) {
+        localPart = localPart.slice(1).replace(/^\s+/, "");
+      }
+      strippedLeadingCode = true;
     } else {
       return {
         localDigits: "",
@@ -101,14 +166,80 @@ function normalizeLocalPhone(rawPhone: string, countryCode: string): {
     }
   }
 
-  if (!localPart || !PHONE_CHARS_PATTERN.test(localPart)) {
+  if (!localPart) {
+    return {
+      localDigits: "",
+      error: "Please enter your local mobile number after the country code.",
+    };
+  }
+
+  if (localPart.includes("+")) {
+    return {
+      localDigits: "",
+      error: `Enter your local number without extra + symbols or repeated ${code} prefixes.`,
+    };
+  }
+
+  if (!PHONE_CHARS_PATTERN.test(localPart)) {
     return {
       localDigits: "",
       error: "Please enter digits only (spaces, hyphens, and parentheses are allowed).",
     };
   }
 
+  if (!hasValidPhoneFormatting(localPart)) {
+    return {
+      localDigits: "",
+      error: "Please check your phone number formatting (use balanced parentheses and single hyphens between digits).",
+    };
+  }
+
   const localDigits = localPart.replace(/\D/g, "");
+
+  // Reject bogus +10 style prefix collisions when +1 was pasted without separator
+  if (strippedLeadingCode && codeDigits === "1" && localPart.startsWith("0")) {
+    return {
+      localDigits: "",
+      error: "Please enter a valid local number after +1.",
+    };
+  }
+
+  // Reject duplicate country code prefixes
+  if (codeDigits) {
+    const separatedPrefixPattern = new RegExp(`^(?:\\(\\s*)?${codeDigits}(?:\\s*\\))?[\\s\\-()]`);
+    const prefixMatch = localPart.match(separatedPrefixPattern);
+    if (prefixMatch) {
+      const remainingAfterPrefix = localPart.slice(prefixMatch[0].length).replace(/\D/g, "");
+      if (
+        (strippedLeadingCode && remainingAfterPrefix.length >= MIN_LOCAL_PHONE_DIGITS) ||
+        remainingAfterPrefix.length >= 10 ||
+        (codeDigits.length >= 2 &&
+          codeDigits !== "91" &&
+          remainingAfterPrefix.length >= 8 &&
+          localDigits.length >= codeDigits.length + 8)
+      ) {
+        return {
+          localDigits: "",
+          error: `Duplicate country code detected. Enter your local number without repeating ${code}.`,
+        };
+      }
+    }
+
+    if (codeDigits === "91" && localDigits.startsWith("91") && localDigits.length > 10) {
+      return {
+        localDigits: "",
+        error: "Duplicate country code detected. Enter your 10-digit Indian mobile number without repeating +91.",
+      };
+    }
+
+    if (codeDigits === "1" && localDigits.startsWith("1") && localDigits.length === 11) {
+      return {
+        localDigits: "",
+        error: "Duplicate country code detected. Enter your 10-digit number without repeating +1.",
+      };
+    }
+  }
+
   const totalDigits = codeDigits.length + localDigits.length;
 
   if (localDigits.length < MIN_LOCAL_PHONE_DIGITS) {
@@ -126,6 +257,21 @@ function normalizeLocalPhone(rawPhone: string, countryCode: string): {
   }
 
   return { localDigits };
+}
+
+function buildMailtoUrl(params: {
+  name: string;
+  email: string;
+  countryCode: string;
+  localDigits: string;
+  message: string;
+}): string {
+  const normalizedPhone = `${params.countryCode} ${params.localDigits}`;
+  const subject = encodeURIComponent(`Portfolio Enquiry from ${params.name}`);
+  const body = encodeURIComponent(
+    `Name: ${params.name}\nEmail: ${params.email}\nMobile: ${normalizedPhone}\n\nMessage:\n${params.message}`
+  );
+  return `mailto:shubhamdalvi7218@gmail.com?subject=${subject}&body=${body}`;
 }
 
 export default function Contact() {
@@ -213,16 +359,16 @@ export default function Contact() {
       phone: normalizedLocalDigits,
     });
 
-    const normalizedPhone = `${trimmedValues.countryCode} ${normalizedLocalDigits}`;
-    const subject = encodeURIComponent(`Portfolio Enquiry from ${trimmedValues.name}`);
-    const body = encodeURIComponent(
-      `Name: ${trimmedValues.name}\nEmail: ${trimmedValues.email}\nMobile: ${normalizedPhone}\n\nMessage:\n${trimmedValues.message}`
-    );
-
-    const mailtoUrl = `mailto:shubhamdalvi7218@gmail.com?subject=${subject}&body=${body}`;
-
     let link: HTMLAnchorElement | null = null;
     try {
+      const mailtoUrl = buildMailtoUrl({
+        name: trimmedValues.name,
+        email: trimmedValues.email,
+        countryCode: trimmedValues.countryCode,
+        localDigits: normalizedLocalDigits,
+        message: trimmedValues.message,
+      });
+
       // Create a temporary link and click it - more reliable on mobile
       link = document.createElement("a");
       link.href = mailtoUrl;
@@ -254,8 +400,8 @@ export default function Contact() {
   return (
     <section id="contact" className="py-32 px-8 md:px-16">
       <div className="max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-24 items-center">
-          <div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 xl:gap-24 items-center">
+          <div className="min-w-0">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -327,7 +473,7 @@ export default function Contact() {
             initial={{ opacity: 0, scale: 0.95 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
-            className="glass-card p-5 sm:p-8 md:p-12 relative z-10 pointer-events-auto min-w-0"
+            className="glass-card p-5 sm:p-8 xl:p-12 relative z-10 pointer-events-auto min-w-0"
           >
             <form className="relative z-10 space-y-8" onSubmit={handleSubmit} noValidate>
               <div className="space-y-2 min-w-0">
@@ -358,7 +504,7 @@ export default function Contact() {
                   </p>
                 )}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="grid grid-cols-1 gap-8">
                 <div className="space-y-2 min-w-0">
                   <label htmlFor="contact-email" className="block font-sans text-[10px] uppercase tracking-widest text-white/65">
                     Email Address
@@ -495,7 +641,7 @@ export default function Contact() {
               <div className="space-y-4">
                 <button
                   type="submit"
-                  className="relative z-20 w-full py-6 bg-white text-black font-sans text-[11px] uppercase tracking-[0.2em] font-bold hover:bg-accent hover:text-white active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface transition-all duration-500 cursor-pointer"
+                  className="relative z-20 w-full py-6 bg-white text-black font-sans text-[11px] uppercase tracking-[0.2em] font-bold hover:bg-indigo-600 hover:text-white active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface transition-all duration-500 cursor-pointer"
                 >
                   Open Email Draft
                 </button>
